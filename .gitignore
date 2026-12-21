@@ -229,3 +229,4 @@ uploads/
 *.bak
 .env
 __pycache__/
+chatbot_workflow.ipynb
