@@ -11,12 +11,29 @@ load_dotenv()  # Tavily reads TAVILY_API_KEY when the tool is created below
 from langchain_core.runnables import RunnableConfig  # noqa: E402
 from langchain_core.tools import tool  # noqa: E402
 from langchain_tavily import TavilySearch  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
+from database import Memory, SessionLocal  # noqa: E402
 from rag import retrieve_from_rag  # noqa: E402
+
+# If app.py names chats "<visitor id>_<chat id>", memory stays private to that visitor.
+_OWNER_RE = re.compile(r"^([0-9a-f]{16}_)")
 
 
 def _thread_id(config: RunnableConfig) -> str:
     return (config or {}).get("configurable", {}).get("thread_id", "default")
+
+
+def _memories(thread_id: str) -> list[str]:
+    """Saved facts visible from this chat, newest first."""
+    match = _OWNER_RE.match(thread_id)
+    if match:
+        where = Memory.thread_id.startswith(match.group(1), autoescape=True)
+    else:  # no visitor prefix: only memories that belong to no visitor
+        where = ~Memory.thread_id.contains("_", autoescape=True)
+    with SessionLocal() as s:
+        rows = s.scalars(select(Memory).where(where).order_by(Memory.created_at.desc())).all()
+        return [m.content for m in rows]
 
 
 web_search = TavilySearch(
@@ -86,3 +103,26 @@ def search_uploaded_documents(query: str, config: RunnableConfig) -> str:
     """Search the documents the user uploaded in this chat (PDF, DOCX, TXT, MD, PY, CSV).
     Use it whenever the question concerns an uploaded file. Input: a natural-language query."""
     return retrieve_from_rag(query, thread_id=_thread_id(config))
+
+
+@tool
+def remember_this(fact: str, config: RunnableConfig) -> str:
+    """Save a lasting fact or preference about the user, such as their name, for later chats.
+    Input: one self-contained sentence, e.g. 'The user's name is Alex.'"""
+    fact = fact.strip()[:500]
+    if not fact:
+        return "Nothing to save."
+    thread_id = _thread_id(config)
+    if any(m.lower() == fact.lower() for m in _memories(thread_id)):
+        return "Already remembered."
+    with SessionLocal() as s:
+        s.add(Memory(thread_id=thread_id, content=fact))
+        s.commit()
+    return "Saved."
+
+
+@tool
+def recall_memory(config: RunnableConfig) -> str:
+    """Look up what was previously saved about the user (name, preferences, facts)."""
+    memories = _memories(_thread_id(config))[:20]
+    return "\n".join(f"- {m}" for m in memories) if memories else "No saved memories yet."

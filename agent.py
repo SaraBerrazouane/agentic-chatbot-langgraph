@@ -1,4 +1,4 @@
-"""LangGraph workflow: Gemini (free tier) + tools, with SQLite-backed conversation history."""
+"""LangGraph workflow: Gemini + tools, with SQLite-backed history and private memory."""
 import os
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +14,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI  # noqa: E402
 from langgraph.graph import START, MessagesState, StateGraph  # noqa: E402
 from langgraph.prebuilt import ToolNode, tools_condition  # noqa: E402
 
-from tools import calculator, search_uploaded_documents, web_search  # noqa: E402
+from tools import calculator, recall_memory, remember_this, search_uploaded_documents, web_search  # noqa: E402
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -27,16 +27,18 @@ _env_model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.5-flash-lite"
 DEFAULT_MODEL = _RETIRED.get(_env_model, _env_model)
 FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
-tools = [calculator, search_uploaded_documents, web_search]
+tools = [calculator, search_uploaded_documents, web_search, remember_this, recall_memory]
 
-SYSTEM_PROMPT = """You are **SGPT**, a friendly, precise and professional AI assistant.
+SYSTEM_PROMPT = """You are **SaraGPT**, a friendly, precise and professional AI assistant.
 
 ## Tools
 - `web_search`: for latest news, current events, today's information, current prices, or anything that may have changed recently.
 - `search_uploaded_documents`: whenever the question concerns a file the user uploaded.
 - `calculator`: for any arithmetic or math beyond trivial mental math.
+- `remember_this`: when the user asks you to remember something, or shares their name or a lasting preference. Never save passwords, keys, health or financial details.
+- `recall_memory`: whenever the user asks who they are, what their name is, or refers to something said in an earlier chat.
 
-Call a tool only when it genuinely helps. Never invent tool results.
+Call a tool only when it genuinely helps. Never invent tool results, and never claim to have saved something unless `remember_this` succeeded.
 
 ## Answer style
 - Reply in the user's language.
@@ -50,7 +52,7 @@ Call a tool only when it genuinely helps. Never invent tool results.
 """
 
 # ── Model list (read live from your API key) ─────────────────────
-# Flash / Flash-Lite models are the ones available on the free tier. Pro models are left out.
+# Flash / Flash-Lite models only. Pro models are left out.
 _EXCLUDE = ("image", "tts", "live", "audio", "embedding", "robotics", "computer-use", "native", "exp", "aqa")
 _models_cache: list[dict] | None = None
 
