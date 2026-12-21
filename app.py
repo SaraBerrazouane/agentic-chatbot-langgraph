@@ -1,7 +1,8 @@
 """FastAPI server: serves the UI, streams agent answers (SSE), manages chats and uploads."""
 import os
 from pathlib import Path
-
+import base64
+import secrets
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -49,6 +50,20 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="SaraGPT", lifespan=lifespan)
+
+@app.middleware("http")
+async def require_password(request, call_next):
+    password = os.getenv("APP_PASSWORD", "")
+    if not password:
+        if os.getenv("RENDER"):  # never run publicly without a password
+            return Response("APP_PASSWORD is not set.", status_code=503)
+        return await call_next(request)
+
+    header = request.headers.get("authorization", "")
+    expected = "Basic " + base64.b64encode(f"sara:{password}".encode()).decode()
+    if secrets.compare_digest(header.encode(), expected.encode()):
+        return await call_next(request)
+    return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="SaraGPT"'})
 
 
 # ── Helpers ──────────────────────────────────────────────────────
