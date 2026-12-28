@@ -1,4 +1,4 @@
-# SaraGPT — LangGraph-Powered AI Assistant
+# SaraGPT : LangGraph-Powered AI Assistant
 
 A conversational AI assistant built with **FastAPI**, **LangGraph**, and **Google Gemini**. SaraGPT combines tool calling, web search, document-based question answering (RAG), and persistent chat history in a single web application.
 
