@@ -2,6 +2,9 @@
 
 **An AI assistant that can search the web, read your files, calculate and remember you.**
 
+![The agent choosing web search to answer](web-search.png)
+*The agent choosing web search to answer*
+
 ## What it does
 
 - Streams answers in Markdown
@@ -11,6 +14,11 @@
 - Calculates safely (no `eval`)
 - Saves chat history, with search, rename and delete
 - Voice input (English, French, Arabic), model choice, light and dark themes
+
+## Screenshots
+
+![Home screen](home.png)
+*Home screen*
 
 ## How it works
 
